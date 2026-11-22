@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus } from 'lucide-react';
+import { Eye, EyeOff, Plus } from 'lucide-react';
 import { TaskCard } from '../tasks/TaskCard';
 import { TaskForm } from '../tasks/TaskForm';
 import { SummaryCard, WeeklyProgressCard } from '../tasks/TaskSummary';
@@ -20,6 +20,7 @@ export function FeliTasksSection() {
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<FeliTask | null>(null);
+  const [showCompleted, setShowCompleted] = useState(false);
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -50,6 +51,9 @@ export function FeliTasksSection() {
   const pendingCount = tasks.filter((task) => task.status === 'pendiente').length;
   const completedCount = tasks.filter((task) => task.status === 'completada').length;
   const urgentCount = tasks.filter((task) => task.priority === 'urgente').length;
+  const visibleTasks = showCompleted
+    ? tasks
+    : tasks.filter((task) => task.status !== 'completada');
   const { completed, remaining, progress } = getWeeklyStats(tasks);
 
   const handleSaveTask = async (formData: FeliTaskFormData) => {
@@ -159,17 +163,29 @@ export function FeliTasksSection() {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-4">
-          <h2 className="font-semibold text-gray-900">{t('feli.tasks.listTitle')}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-gray-900">{t('feli.tasks.listTitle')}</h2>
+            {completedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowCompleted((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-sanctuary-teal hover:underline"
+              >
+                {showCompleted ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showCompleted ? t('tasks.hideCompleted') : t('tasks.showCompleted')}
+              </button>
+            )}
+          </div>
           {loading ? (
             <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-500">
               {t('common.loading')}
             </div>
-          ) : tasks.length === 0 ? (
+          ) : visibleTasks.length === 0 ? (
             <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-gray-500">
               {t('tasks.empty')}
             </div>
           ) : (
-            tasks.map((task) => (
+            visibleTasks.map((task) => (
               <TaskCard
                 key={task.id}
                 task={task}

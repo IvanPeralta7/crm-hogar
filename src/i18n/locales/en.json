@@ -47,6 +47,8 @@
     "tasksDone": "Tasks Done",
     "remaining": "Remaining",
     "empty": "No tasks to show",
+    "showCompleted": "Show completed",
+    "hideCompleted": "Hide completed",
     "errorSave": "Could not save task",
     "errorAuth": "You must sign in",
     "titleLabel": "Title",

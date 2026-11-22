@@ -47,6 +47,8 @@
     "tasksDone": "Tareas hechas",
     "remaining": "Restantes",
     "empty": "No hay tareas para mostrar",
+    "showCompleted": "Mostrar finalizadas",
+    "hideCompleted": "Ocultar finalizadas",
     "errorSave": "No se pudo guardar la tarea",
     "errorAuth": "Tenés que iniciar sesión",
     "titleLabel": "Título",
