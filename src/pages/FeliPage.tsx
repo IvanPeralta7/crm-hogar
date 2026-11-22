@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckSquare, Package } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
+import { FeliCountdown } from '../components/feli/FeliCountdown';
 import { FeliTasksSection } from '../components/feli/FeliTasksSection';
 import { InventorySection } from '../components/feli/InventorySection';
 
@@ -12,8 +13,8 @@ export function FeliPage() {
   const [view, setView] = useState<View>('inventory');
 
   return (
-    <>
-      <TopBar title={t('feli.title')} />
+    <div className="feli-theme -m-4 sm:-m-6 lg:-m-8 p-4 sm:p-6 lg:p-8 min-h-screen">
+      <TopBar title={t('feli.title')} titleAccessory={<FeliCountdown />} />
 
       <nav className="flex gap-2 mb-6">
         <TabButton
@@ -33,7 +34,7 @@ export function FeliPage() {
       </nav>
 
       {view === 'inventory' ? <InventorySection /> : <FeliTasksSection />}
-    </>
+    </div>
   );
 }
 

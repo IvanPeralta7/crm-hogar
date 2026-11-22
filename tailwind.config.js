@@ -13,6 +13,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        baby: ['"Baloo 2"', 'Inter', 'system-ui', 'sans-serif'],
       },
     },
   },

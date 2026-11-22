@@ -15,6 +15,41 @@
       linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
     background-size: 24px 24px;
   }
+
+  /* Tema "bebé" exclusivo de la sección Feli: fondo de animalitos,
+     tipografía redondeada y paleta azul / blanco / gris. */
+  .feli-theme {
+    font-family: 'Baloo 2', 'Inter', system-ui, sans-serif;
+    color: #334155;
+    background-color: #eff6ff;
+    background-image:
+      url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'><g fill='%23bfdbfe'><circle cx='26' cy='26' r='6'/><circle cx='42' cy='26' r='6'/><circle cx='34' cy='36' r='13'/></g><g fill='%2364748b'><circle cx='30' cy='34' r='1.6'/><circle cx='38' cy='34' r='1.6'/><circle cx='34' cy='39' r='2'/></g><g fill='%23cbd5e1'><ellipse cx='121' cy='28' rx='3.5' ry='9'/><ellipse cx='131' cy='28' rx='3.5' ry='9'/><circle cx='126' cy='42' r='11'/></g><g fill='%2364748b'><circle cx='122' cy='41' r='1.4'/><circle cx='130' cy='41' r='1.4'/><circle cx='126' cy='45' r='1.6'/></g><g fill='%2393c5fd'><circle cx='110' cy='122' r='8'/><circle cx='122' cy='118' r='11'/><circle cx='134' cy='123' r='8'/><rect x='110' y='122' width='24' height='9' rx='4'/></g><g fill='%23bfdbfe'><circle cx='36' cy='124' r='7'/><circle cx='28' cy='114' r='3'/><circle cx='36' cy='111' r='3'/><circle cx='44' cy='114' r='3'/></g><g fill='%2394a3b8' opacity='0.5'><circle cx='80' cy='22' r='2.5'/><circle cx='92' cy='86' r='2.5'/><circle cx='18' cy='82' r='2.5'/><circle cx='148' cy='86' r='2.5'/><circle cx='82' cy='148' r='2.5'/></g></svg>"),
+      linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+    background-repeat: repeat, no-repeat;
+    background-size: 160px 160px, cover;
+    background-attachment: fixed, scroll;
+  }
+
+  .feli-theme h1,
+  .feli-theme h2,
+  .feli-theme h3 {
+    font-family: 'Baloo 2', 'Inter', system-ui, sans-serif;
+    color: #1e3a8a;
+  }
+
+  /* Reemplaza los acentos teal por azul, solo dentro de Feli. */
+  .feli-theme .bg-sanctuary-teal {
+    background-color: #2563eb !important;
+  }
+
+  .feli-theme .text-sanctuary-teal {
+    color: #2563eb !important;
+  }
+
+  /* Tarjetas ligeramente translúcidas para dejar ver los animalitos. */
+  .feli-theme .bg-white {
+    background-color: rgba(255, 255, 255, 0.92) !important;
+  }
 }
 
 @layer components {

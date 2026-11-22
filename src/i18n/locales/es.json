@@ -200,6 +200,12 @@
     "tasks": {
       "listTitle": "Tareas para Feli"
     },
+    "countdown": {
+      "title": "Cuenta regresiva",
+      "days": "Días",
+      "hours": "Horas",
+      "minutes": "Minutos"
+    },
     "inventory": {
       "formTitle": "Agregar al inventario",
       "nameLabel": "Elemento / producto",

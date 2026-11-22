@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { setAppLanguage } from '../../i18n';
@@ -6,15 +7,19 @@ interface TopBarProps {
   title: string;
   searchPlaceholder?: string;
   showSearch?: boolean;
+  titleAccessory?: ReactNode;
 }
 
-export function TopBar({ title, searchPlaceholder, showSearch = false }: TopBarProps) {
+export function TopBar({ title, searchPlaceholder, showSearch = false, titleAccessory }: TopBarProps) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language.startsWith('en') ? 'en' : 'es';
 
   return (
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{title}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{title}</h1>
+        {titleAccessory}
+      </div>
 
       <div className="flex items-center gap-3">
         {showSearch && searchPlaceholder && (

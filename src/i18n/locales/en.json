@@ -218,6 +218,12 @@
     "tasks": {
       "listTitle": "Tasks for Feli"
     },
+    "countdown": {
+      "title": "Countdown",
+      "days": "Days",
+      "hours": "Hours",
+      "minutes": "Minutes"
+    },
     "inventory": {
       "formTitle": "Add to inventory",
       "nameLabel": "Item / product",
