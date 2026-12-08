@@ -1,7 +1,9 @@
 import type {
   Expense,
+  ExpenseCategoryRecord,
   FeliTask,
   InventoryItem,
+  ShoppingCategory,
   ShoppingItem,
   ShoppingList,
   Task,
@@ -107,6 +109,8 @@ export const mockShoppingList: ShoppingList = {
 };
 
 export const mockShoppingLists: ShoppingList[] = [mockShoppingList, mockArchivedShoppingList];
+
+export const mockShoppingCategories: ShoppingCategory[] = [];
 
 export const mockShoppingItems: ShoppingItem[] = [
   {
@@ -218,6 +222,8 @@ export const mockPurchasedHistory: ShoppingItem[] = [
     created_at: new Date().toISOString(),
   },
 ];
+
+export const mockExpenseCategories: ExpenseCategoryRecord[] = [];
 
 export const mockExpenses: Expense[] = [
   {

@@ -11,18 +11,20 @@ import {
   getMonthRange,
   listMonthKeysFromDates,
 } from '../../lib/dates';
+import { normalizeExpenseCategory, type Expense } from '../../types';
+import { useAuth } from '../../contexts/AuthContext';
 import {
-  EXPENSE_CATEGORIES,
-  normalizeExpenseCategory,
-  type Expense,
-  type ExpenseCategory,
-} from '../../types';
+  useExpenseCategories,
+  type CategoryOption,
+} from '../../lib/expenseCategories';
 import { ConfirmModal } from '../ConfirmModal';
 
 export function ExpenseList() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('en') ? 'en-US' : 'es-AR';
   const currentMonthKey = getCurrentMonthKey();
+  const { user } = useAuth();
+  const { options: categoryOptions, labelFor, persistIfNew } = useExpenseCategories();
 
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -95,7 +97,7 @@ export function ExpenseList() {
 
   const totalExpenses = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
 
-  const expensesByCategory = expenses.reduce<Partial<Record<ExpenseCategory, number>>>((acc, expense) => {
+  const expensesByCategory = expenses.reduce<Record<string, number>>((acc, expense) => {
     acc[expense.category] = (acc[expense.category] ?? 0) + Number(expense.amount);
     return acc;
   }, {});
@@ -119,7 +121,12 @@ export function ExpenseList() {
   const handleSaveEdit = async () => {
     if (!editingId) return;
 
+    const category = (editForm.category ?? '').trim();
+    if (!category) return;
+
     try {
+      if (user) await persistIfNew(category, user.id);
+
       if (!isDemoMode) {
         const { error } = await getSupabase()
           .from('expenses')
@@ -128,7 +135,7 @@ export function ExpenseList() {
             description: editForm.description,
             date: editForm.date,
             amount: editForm.amount,
-            category: editForm.category,
+            category,
             updated_at: new Date().toISOString(),
           })
           .eq('id', editingId);
@@ -181,6 +188,8 @@ export function ExpenseList() {
         onDelete={(id) => setDeleteConfirm({ isOpen: true, id })}
         locale={locale}
         readOnly={false}
+        categoryOptions={categoryOptions}
+        labelFor={labelFor}
       />
 
       <ConfirmModal
@@ -196,6 +205,7 @@ export function ExpenseList() {
           locale={locale}
           pastMonths={pastMonths}
           fetchExpensesForMonth={fetchExpensesForMonth}
+          labelFor={labelFor}
           onClose={() => setHistoryOpen(false)}
         />
       )}
@@ -215,10 +225,12 @@ function ExpenseTableSection({
   onDelete,
   locale,
   readOnly,
+  categoryOptions,
+  labelFor,
 }: {
   expenses: Expense[];
   totalExpenses: number;
-  expensesByCategory: Partial<Record<ExpenseCategory, number>>;
+  expensesByCategory: Record<string, number>;
   editingId: string | null;
   editForm: Partial<Expense>;
   setEditingId: (id: string | null) => void;
@@ -227,8 +239,14 @@ function ExpenseTableSection({
   onDelete: (id: string) => void;
   locale: string;
   readOnly: boolean;
+  categoryOptions?: CategoryOption[];
+  labelFor: (value: string) => string;
 }) {
   const { t } = useTranslation();
+
+  const categoryBreakdown = Object.entries(expensesByCategory)
+    .filter(([, amount]) => amount > 0)
+    .sort(([, a], [, b]) => b - a);
 
   return (
     <>
@@ -241,16 +259,12 @@ function ExpenseTableSection({
           </div>
           <div className="space-y-2">
             <div className="text-sm font-medium text-gray-700 mb-2">{t('expenses.byCategory')}</div>
-            {EXPENSE_CATEGORIES.map((category) => {
-              const amount = expensesByCategory[category] ?? 0;
-              if (amount === 0) return null;
-              return (
-                <div key={category} className="flex justify-between items-center text-sm">
-                  <span className="text-gray-600">{t(`expenses.categories.${category}`)}</span>
-                  <span className="font-medium">${amount.toFixed(2)}</span>
-                </div>
-              );
-            })}
+            {categoryBreakdown.map(([category, amount]) => (
+              <div key={category} className="flex justify-between items-center text-sm">
+                <span className="text-gray-600">{labelFor(category)}</span>
+                <span className="font-medium">${amount.toFixed(2)}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -276,12 +290,16 @@ function ExpenseTableSection({
             onDelete={onDelete}
             locale={locale}
             readOnly={readOnly}
+            categoryOptions={categoryOptions ?? []}
+            labelFor={labelFor}
           />
         )}
       </div>
     </>
   );
 }
+
+const NEW_CATEGORY_VALUE = '__new__';
 
 function ExpenseTable({
   expenses,
@@ -293,6 +311,8 @@ function ExpenseTable({
   onDelete,
   locale,
   readOnly,
+  categoryOptions,
+  labelFor,
 }: {
   expenses: Expense[];
   editingId: string | null;
@@ -303,8 +323,15 @@ function ExpenseTable({
   onDelete: (id: string) => void;
   locale: string;
   readOnly: boolean;
+  categoryOptions: CategoryOption[];
+  labelFor: (value: string) => string;
 }) {
   const { t } = useTranslation();
+  const [creatingCategory, setCreatingCategory] = useState(false);
+
+  useEffect(() => {
+    setCreatingCategory(false);
+  }, [editingId]);
 
   return (
     <div className="overflow-x-auto">
@@ -341,18 +368,40 @@ function ExpenseTable({
                   </td>
                   <td className="table-td">
                     <select
-                      value={editForm.category ?? ''}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, category: e.target.value as ExpenseCategory })
-                      }
+                      value={creatingCategory ? NEW_CATEGORY_VALUE : editForm.category ?? ''}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === NEW_CATEGORY_VALUE) {
+                          setCreatingCategory(true);
+                          setEditForm({ ...editForm, category: '' });
+                        } else {
+                          setCreatingCategory(false);
+                          setEditForm({ ...editForm, category: value });
+                        }
+                      }}
                       className="edit-input"
                     >
-                      {EXPENSE_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {t(`expenses.categories.${cat}`)}
+                      {categoryOptions.map((cat) => (
+                        <option key={cat.value} value={cat.value}>
+                          {cat.label}
                         </option>
                       ))}
+                      <option value={NEW_CATEGORY_VALUE}>
+                        {t('expenses.newCategoryOption')}
+                      </option>
                     </select>
+                    {creatingCategory && (
+                      <input
+                        type="text"
+                        value={editForm.category ?? ''}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, category: e.target.value })
+                        }
+                        autoFocus
+                        placeholder={t('expenses.newCategoryPlaceholder')}
+                        className="edit-input mt-1 w-full"
+                      />
+                    )}
                   </td>
                   <td className="table-td">
                     <input
@@ -388,7 +437,7 @@ function ExpenseTable({
                   <td className="table-td">{expense.title}</td>
                   <td className="table-td">
                     <span className="px-2 py-1 bg-sanctuary-teal/10 text-sanctuary-teal rounded-full text-xs">
-                      {t(`expenses.categories.${expense.category}`)}
+                      {labelFor(expense.category)}
                     </span>
                   </td>
                   <td className="table-td font-medium">${Number(expense.amount).toFixed(2)}</td>
@@ -429,11 +478,13 @@ function MonthHistoryModal({
   locale,
   pastMonths,
   fetchExpensesForMonth,
+  labelFor,
   onClose,
 }: {
   locale: string;
   pastMonths: string[];
   fetchExpensesForMonth: (monthKey: string) => Promise<Expense[]>;
+  labelFor: (value: string) => string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -459,7 +510,7 @@ function MonthHistoryModal({
   }, [historyMonth, fetchExpensesForMonth]);
 
   const total = monthExpenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
-  const byCategory = monthExpenses.reduce<Partial<Record<ExpenseCategory, number>>>((acc, expense) => {
+  const byCategory = monthExpenses.reduce<Record<string, number>>((acc, expense) => {
     acc[expense.category] = (acc[expense.category] ?? 0) + Number(expense.amount);
     return acc;
   }, {});
@@ -511,6 +562,7 @@ function MonthHistoryModal({
                     onDelete={() => undefined}
                     locale={locale}
                     readOnly
+                    labelFor={labelFor}
                   />
                 </>
               )}

@@ -14,7 +14,7 @@ export interface Expense {
   description: string;
   date: string;
   amount: number;
-  category: ExpenseCategory;
+  category: string;
   user_id: string;
   created_at: string;
   updated_at: string;
@@ -25,7 +25,14 @@ export interface NewExpense {
   description: string;
   date: string;
   amount: number;
-  category: ExpenseCategory;
+  category: string;
+}
+
+export interface ExpenseCategoryRecord {
+  id: string;
+  name: string;
+  created_by: string;
+  created_at: string;
 }
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -45,11 +52,17 @@ const LEGACY_EXPENSE_CATEGORY: Record<string, ExpenseCategory> = {
   mantenimiento: 'hogar_fijos',
 };
 
-export function normalizeExpenseCategory(value: string): ExpenseCategory {
-  if ((EXPENSE_CATEGORIES as readonly string[]).includes(value)) {
-    return value as ExpenseCategory;
+/**
+ * Normaliza la categoría de un gasto. Mantiene las categorías personalizadas
+ * (texto libre) y sólo reasigna los valores legacy conocidos.
+ */
+export function normalizeExpenseCategory(value: string): string {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed) return 'extraordinarios';
+  if ((EXPENSE_CATEGORIES as readonly string[]).includes(trimmed)) {
+    return trimmed;
   }
-  return LEGACY_EXPENSE_CATEGORY[value] ?? 'extraordinarios';
+  return LEGACY_EXPENSE_CATEGORY[trimmed] ?? trimmed;
 }
 
 export type TaskStatus = 'pendiente' | 'completada';
@@ -130,11 +143,18 @@ const LEGACY_SHOPPING_CATEGORY: Record<string, ShoppingItemCategory> = {
   mantenimiento: 'limpieza',
 };
 
-export function normalizeShoppingItemCategory(value: string): ShoppingItemCategory {
-  if ((SHOPPING_ITEM_CATEGORIES as readonly string[]).includes(value)) {
-    return value as ShoppingItemCategory;
+/**
+ * Normaliza el valor de categoría de un item. Mantiene las categorías
+ * personalizadas tal cual (texto libre) y sólo reasigna los valores legacy
+ * conocidos hacia las categorías base.
+ */
+export function normalizeShoppingItemCategory(value: string): string {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed) return 'almacen';
+  if ((SHOPPING_ITEM_CATEGORIES as readonly string[]).includes(trimmed)) {
+    return trimmed;
   }
-  return LEGACY_SHOPPING_CATEGORY[value] ?? 'almacen';
+  return LEGACY_SHOPPING_CATEGORY[trimmed] ?? trimmed;
 }
 
 export interface ShoppingList {
@@ -154,10 +174,17 @@ export interface ShoppingItem {
   quantity: number;
   unit: string;
   store: ShoppingStore;
-  category: ShoppingItemCategory;
+  category: string;
   is_purchased: boolean;
   estimated_price: number | null;
   added_by: string;
+  created_at: string;
+}
+
+export interface ShoppingCategory {
+  id: string;
+  name: string;
+  created_by: string;
   created_at: string;
 }
 

@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { getSupabase } from '../../lib/supabaseClient';
 import { todayLocalDateString } from '../../lib/dates';
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../../types';
+import { useExpenseCategories } from '../../lib/expenseCategories';
 import { Plus } from 'lucide-react';
+
+const NEW_CATEGORY_VALUE = '__new__';
 
 interface ExpenseFormProps {
   onSuccess?: () => void;
@@ -13,28 +15,40 @@ interface ExpenseFormProps {
 export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { options: categoryOptions, persistIfNew } = useExpenseCategories();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayLocalDateString());
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState<ExpenseCategory>('supermercado');
+  const [category, setCategory] = useState<string>('supermercado');
+  const [newCategory, setNewCategory] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const isCreatingCategory = category === NEW_CATEGORY_VALUE;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
+    const resolvedCategory = isCreatingCategory ? newCategory.trim() : category;
+    if (!resolvedCategory) {
+      setMessage({ type: 'error', text: t('expenses.errorCategoryRequired') });
+      return;
+    }
+
     setIsSubmitting(true);
     setMessage(null);
 
     try {
+      await persistIfNew(resolvedCategory, user.id);
+
       const { error } = await getSupabase().from('expenses').insert({
         title,
         description,
         date,
         amount: parseFloat(amount),
-        category,
+        category: resolvedCategory,
         user_id: user.id,
       });
 
@@ -46,6 +60,7 @@ export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
       setDate(todayLocalDateString());
       setAmount('');
       setCategory('supermercado');
+      setNewCategory('');
       onSuccess?.();
     } catch (error) {
       setMessage({ type: 'error', text: t('expenses.error') });
@@ -117,17 +132,32 @@ export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
           <Field label={t('expenses.categoryLabel')} required>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+              onChange={(e) => setCategory(e.target.value)}
               required
               className="field-input"
             >
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {t(`expenses.categories.${cat}`)}
+              {categoryOptions.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
                 </option>
               ))}
+              <option value={NEW_CATEGORY_VALUE}>{t('expenses.newCategoryOption')}</option>
             </select>
           </Field>
+
+          {isCreatingCategory && (
+            <Field label={t('expenses.newCategoryLabel')} required>
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                autoFocus
+                required
+                className="field-input"
+                placeholder={t('expenses.newCategoryPlaceholder')}
+              />
+            </Field>
+          )}
 
           <button
             type="submit"

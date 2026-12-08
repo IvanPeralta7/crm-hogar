@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Minus, Plus, Save, Tag } from 'lucide-react';
+import { Archive, Minus, Plus, Save, Tag, Trash2 } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
+import { ConfirmModal } from '../components/ConfirmModal';
 import {
   ShoppingItemForm,
+  type CategoryOption,
   type ShoppingItemFormData,
 } from '../components/shopping/ShoppingItemForm';
 import { useAuth } from '../contexts/AuthContext';
 import {
+  mockShoppingCategories,
   mockShoppingItems,
   mockShoppingList,
   mockShoppingLists,
@@ -18,8 +21,8 @@ import { getSupabase } from '../lib/supabaseClient';
 import {
   normalizeShoppingItemCategory,
   SHOPPING_ITEM_CATEGORIES,
+  type ShoppingCategory,
   type ShoppingItem,
-  type ShoppingItemCategory,
   type ShoppingList,
   type ShoppingStore,
 } from '../types';
@@ -27,12 +30,17 @@ import {
 type DemoListsState = {
   lists: ShoppingList[];
   items: ShoppingItem[];
+  categories: ShoppingCategory[];
 };
 
 let demoListsState: DemoListsState = {
   lists: [...mockShoppingLists],
   items: [...mockShoppingItems],
+  categories: [...mockShoppingCategories],
 };
+
+const isBuiltInCategory = (value: string) =>
+  (SHOPPING_ITEM_CATEGORIES as readonly string[]).includes(value);
 
 export function ShoppingPage() {
   const { t, i18n } = useTranslation();
@@ -43,10 +51,13 @@ export function ShoppingPage() {
   const [viewListId, setViewListId] = useState<string | 'active'>('active');
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [customCategories, setCustomCategories] = useState<ShoppingCategory[]>([]);
   const [formOpen, setFormOpen] = useState(false);
-  const [formDefaultCategory, setFormDefaultCategory] = useState<ShoppingItemCategory>('almacen');
+  const [formDefaultCategory, setFormDefaultCategory] = useState<string>('almacen');
   const [totalSpentInput, setTotalSpentInput] = useState('');
   const [savingTotal, setSavingTotal] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<ShoppingItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
 
   const viewingList = useMemo(() => {
     if (viewListId === 'active') return activeList;
@@ -126,9 +137,28 @@ export function ShoppingPage() {
     return active;
   }, []);
 
+  const loadCategories = useCallback(async () => {
+    if (isDemoMode) {
+      setCustomCategories([...demoListsState.categories]);
+      return;
+    }
+
+    const { data, error } = await getSupabase()
+      .from('shopping_categories')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) {
+      console.error('Error loading shopping categories:', error);
+      return;
+    }
+    setCustomCategories(data ?? []);
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
+      await loadCategories();
       const active = await loadLists();
       const listId =
         viewListId === 'active' ? active?.id : viewListId !== 'active' ? viewListId : active?.id;
@@ -143,7 +173,7 @@ export function ShoppingPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadItems, loadLists, viewListId]);
+  }, [loadCategories, loadItems, loadLists, viewListId]);
 
   useEffect(() => {
     void loadData();
@@ -193,12 +223,52 @@ export function ShoppingPage() {
     return data;
   }, [activeList, user, t]);
 
+  const persistCategoryIfNew = async (category: string) => {
+    if (!user) return;
+    const trimmed = category.trim();
+    if (!trimmed || isBuiltInCategory(trimmed)) return;
+
+    const lower = trimmed.toLowerCase();
+    const alreadyExists = customCategories.some(
+      (c) => c.name.trim().toLowerCase() === lower,
+    );
+    if (alreadyExists) return;
+
+    if (isDemoMode) {
+      const newCategory: ShoppingCategory = {
+        id: crypto.randomUUID(),
+        name: trimmed,
+        created_by: user.id,
+        created_at: new Date().toISOString(),
+      };
+      demoListsState.categories = [...demoListsState.categories, newCategory];
+      setCustomCategories((prev) => [...prev, newCategory]);
+      return;
+    }
+
+    const { data, error } = await getSupabase()
+      .from('shopping_categories')
+      .insert({ name: trimmed, created_by: user.id })
+      .select()
+      .single();
+
+    if (error) {
+      // Probablemente ya exista (índice único); recargamos para tenerla igual.
+      console.error('Error creating shopping category:', error);
+      await loadCategories();
+      return;
+    }
+    setCustomCategories((prev) => [...prev, data]);
+  };
+
   const handleAddItem = async (formData: ShoppingItemFormData) => {
     if (!user) throw new Error(t('shopping.errorAuth'));
     if (isReadOnly) return;
 
     const list = await ensureActiveList();
-    const payload = { ...formData, store: 'supermercado' as ShoppingStore };
+    const category = normalizeShoppingItemCategory(formData.category);
+    await persistCategoryIfNew(category);
+    const payload = { ...formData, category, store: 'supermercado' as ShoppingStore };
 
     if (isDemoMode) {
       const newItem: ShoppingItem = {
@@ -279,6 +349,30 @@ export function ShoppingPage() {
     setItems((prev) =>
       prev.map((row) => (row.id === item.id ? { ...row, quantity: nextQuantity } : row)),
     );
+  };
+
+  const handleDeleteItem = async () => {
+    if (!itemToDelete) return;
+    setDeletingItem(true);
+    try {
+      if (isDemoMode) {
+        demoListsState.items = demoListsState.items.filter(
+          (row) => row.id !== itemToDelete.id,
+        );
+      } else {
+        const { error } = await getSupabase()
+          .from('shopping_items')
+          .delete()
+          .eq('id', itemToDelete.id);
+        if (error) throw error;
+      }
+      setItems((prev) => prev.filter((row) => row.id !== itemToDelete.id));
+      setItemToDelete(null);
+    } catch (err) {
+      console.error('Error deleting shopping item:', err);
+    } finally {
+      setDeletingItem(false);
+    }
   };
 
   const handleSaveTotalSpent = async () => {
@@ -400,22 +494,60 @@ export function ShoppingPage() {
     return completed[index + 1]?.total_spent ?? null;
   }, [archivedLists, viewListId]);
 
-  const groupedByCategory = useMemo(() => {
-    const groups: Record<ShoppingItemCategory, ShoppingItem[]> = {
-      almacen: [],
-      bebidas: [],
-      congelados: [],
-      extraordinario: [],
-      lacteos: [],
-      limpieza: [],
-    };
-    items.forEach((item) => {
-      groups[item.category].push(item);
+  const categoryLabel = useCallback(
+    (value: string) =>
+      isBuiltInCategory(value) ? t(`shopping.itemCategories.${value}`) : value,
+    [t],
+  );
+
+  // Opciones para el formulario: categorías base + personalizadas (de la base).
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const options: CategoryOption[] = SHOPPING_ITEM_CATEGORIES.map((value) => ({
+      value,
+      label: t(`shopping.itemCategories.${value}`),
+    }));
+    const seen = new Set(SHOPPING_ITEM_CATEGORIES.map((v) => v.toLowerCase()));
+    customCategories.forEach((cat) => {
+      const name = cat.name.trim();
+      const lower = name.toLowerCase();
+      if (name && !seen.has(lower)) {
+        options.push({ value: name, label: name });
+        seen.add(lower);
+      }
     });
-    return groups;
+    return options;
+  }, [customCategories, t]);
+
+  // Categorías a mostrar como tarjetas: opciones + cualquier categoría
+  // presente en los items que no estuviera ya en la lista.
+  const displayCategories = useMemo<CategoryOption[]>(() => {
+    const result = [...categoryOptions];
+    const seen = new Set(result.map((o) => o.value.toLowerCase()));
+    items.forEach((item) => {
+      const lower = item.category.toLowerCase();
+      if (item.category && !seen.has(lower)) {
+        result.push({ value: item.category, label: categoryLabel(item.category) });
+        seen.add(lower);
+      }
+    });
+    return result;
+  }, [categoryOptions, items, categoryLabel]);
+
+  const groupedByCategory = useMemo(() => {
+    const map = new Map<string, ShoppingItem[]>();
+    items.forEach((item) => {
+      const key = item.category.toLowerCase();
+      const bucket = map.get(key);
+      if (bucket) {
+        bucket.push(item);
+      } else {
+        map.set(key, [item]);
+      }
+    });
+    return map;
   }, [items]);
 
-  const openAddForm = (category: ShoppingItemCategory) => {
+  const openAddForm = (category: string) => {
     setFormDefaultCategory(category);
     setFormOpen(true);
   };
@@ -517,18 +649,19 @@ export function ShoppingPage() {
             {t('common.loading')}
           </div>
         ) : (
-          SHOPPING_ITEM_CATEGORIES.map((category) => {
-            const categoryItems = groupedByCategory[category];
+          displayCategories.map(({ value, label }) => {
+            const categoryItems = groupedByCategory.get(value.toLowerCase()) ?? [];
             if (isReadOnly && categoryItems.length === 0) return null;
             return (
               <CategoryCard
-                key={category}
-                category={category}
+                key={value}
+                label={label}
                 items={categoryItems}
                 readOnly={isReadOnly}
                 onToggle={(item) => void handleTogglePurchased(item)}
                 onQuantityChange={(item, delta) => void handleQuantityChange(item, delta)}
-                onAdd={() => openAddForm(category)}
+                onDelete={(item) => setItemToDelete(item)}
+                onAdd={() => openAddForm(value)}
               />
             );
           })
@@ -539,26 +672,38 @@ export function ShoppingPage() {
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
         onSubmit={handleAddItem}
+        categories={categoryOptions}
         defaultStore="supermercado"
         defaultCategory={formDefaultCategory}
+      />
+
+      <ConfirmModal
+        isOpen={itemToDelete != null}
+        title={t('shopping.deleteItemTitle')}
+        message={t('shopping.deleteItemConfirm', { name: itemToDelete?.name ?? '' })}
+        onConfirm={() => void handleDeleteItem()}
+        onCancel={() => setItemToDelete(null)}
+        isLoading={deletingItem}
       />
     </>
   );
 }
 
 function CategoryCard({
-  category,
+  label,
   items,
   readOnly,
   onToggle,
   onQuantityChange,
+  onDelete,
   onAdd,
 }: {
-  category: ShoppingItemCategory;
+  label: string;
   items: ShoppingItem[];
   readOnly: boolean;
   onToggle: (item: ShoppingItem) => void;
   onQuantityChange: (item: ShoppingItem, delta: number) => void;
+  onDelete: (item: ShoppingItem) => void;
   onAdd: () => void;
 }) {
   const { t } = useTranslation();
@@ -567,7 +712,7 @@ function CategoryCard({
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100">
         <Tag className="text-sanctuary-teal" size={20} />
-        <h3 className="font-semibold">{t(`shopping.itemCategories.${category}`)}</h3>
+        <h3 className="font-semibold">{label}</h3>
         <span className="ml-auto text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
           {t('shopping.items', { count: items.length })}
         </span>
@@ -612,6 +757,16 @@ function CategoryCard({
                   <Plus size={14} />
                 </button>
               </div>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(item)}
+                  className="text-gray-400 hover:text-red-600"
+                  aria-label={t('common.delete')}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -622,7 +777,7 @@ function CategoryCard({
           onClick={onAdd}
           className="w-full py-3 text-sm text-sanctuary-teal border-t border-dashed border-gray-200 hover:bg-gray-50"
         >
-          + {t('shopping.addToCategory', { category: t(`shopping.itemCategories.${category}`) })}
+          + {t('shopping.addToCategory', { category: label })}
         </button>
       )}
     </div>

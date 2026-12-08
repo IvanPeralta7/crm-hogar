@@ -1,27 +1,31 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
-import {
-  SHOPPING_ITEM_CATEGORIES,
-  type ShoppingItemCategory,
-  type ShoppingStore,
-} from '../../types';
+import type { ShoppingStore } from '../../types';
+
+export interface CategoryOption {
+  value: string;
+  label: string;
+}
 
 export interface ShoppingItemFormData {
   name: string;
   quantity: number;
   unit: string;
   store: ShoppingStore;
-  category: ShoppingItemCategory;
+  category: string;
   estimated_price: number | null;
 }
+
+const NEW_CATEGORY_VALUE = '__new__';
 
 interface ShoppingItemFormProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: ShoppingItemFormData) => Promise<void>;
+  categories: CategoryOption[];
   defaultStore?: ShoppingStore;
-  defaultCategory?: ShoppingItemCategory;
+  defaultCategory?: string;
   defaultName?: string;
 }
 
@@ -29,6 +33,7 @@ export function ShoppingItemForm({
   isOpen,
   onClose,
   onSubmit,
+  categories,
   defaultStore = 'supermercado',
   defaultCategory = 'almacen',
   defaultName = '',
@@ -37,7 +42,8 @@ export function ShoppingItemForm({
   const [name, setName] = useState(defaultName);
   const [quantity, setQuantity] = useState('1');
   const [store, setStore] = useState<ShoppingStore>(defaultStore);
-  const [category, setCategory] = useState<ShoppingItemCategory>(defaultCategory);
+  const [category, setCategory] = useState<string>(defaultCategory);
+  const [newCategory, setNewCategory] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,23 +53,32 @@ export function ShoppingItemForm({
     setQuantity('1');
     setStore(defaultStore);
     setCategory(defaultCategory);
+    setNewCategory('');
     setError(null);
   }, [isOpen, defaultStore, defaultCategory, defaultName]);
 
   if (!isOpen) return null;
 
+  const isCreatingCategory = category === NEW_CATEGORY_VALUE;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError(null);
 
+    const resolvedCategory = isCreatingCategory ? newCategory.trim() : category;
+    if (!resolvedCategory) {
+      setError(t('shopping.errorCategoryRequired'));
+      return;
+    }
+
+    setSaving(true);
     try {
       await onSubmit({
         name: name.trim(),
         quantity: Math.max(parseFloat(quantity) || 1, 0.01),
         unit: 'unidad',
         store,
-        category,
+        category: resolvedCategory,
         estimated_price: null,
       });
       onClose();
@@ -139,17 +154,37 @@ export function ShoppingItemForm({
             </label>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value as ShoppingItemCategory)}
+              onChange={(e) => setCategory(e.target.value)}
               required
               className="field-input"
             >
-              {SHOPPING_ITEM_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {t(`shopping.itemCategories.${cat}`)}
+              {categories.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
                 </option>
               ))}
+              <option value={NEW_CATEGORY_VALUE}>
+                {t('shopping.newCategoryOption')}
+              </option>
             </select>
           </div>
+
+          {isCreatingCategory && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {t('shopping.newCategoryLabel')} *
+              </label>
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                autoFocus
+                required
+                className="field-input"
+                placeholder={t('shopping.newCategoryPlaceholder')}
+              />
+            </div>
+          )}
 
           <div className="flex gap-3 pt-2">
             <button

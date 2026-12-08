@@ -8,7 +8,8 @@ import { isDemoMode } from '../lib/demoMode';
 import { mockExpenses, mockShoppingItems, mockTasks } from '../data/mockData';
 import { getTimeGreetingKey } from '../lib/getTimeGreeting';
 import { getCurrentMonthKey, getMonthRange } from '../lib/dates';
-import { normalizeExpenseCategory, type Expense, type ExpenseCategory, type Task } from '../types';
+import { normalizeExpenseCategory, type Expense, type Task } from '../types';
+import { expenseCategoryLabel } from '../lib/expenseCategories';
 
 const CHART_COLORS = ['#006D6D', '#4CAF93', '#A78BFA'];
 
@@ -67,7 +68,7 @@ export function DashboardPage() {
   const totalExpenses = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
 
   const expensesByCategory = useMemo(() => {
-    const totals = expenses.reduce<Partial<Record<ExpenseCategory, number>>>((acc, expense) => {
+    const totals = expenses.reduce<Record<string, number>>((acc, expense) => {
       acc[expense.category] = (acc[expense.category] ?? 0) + Number(expense.amount);
       return acc;
     }, {});
@@ -76,7 +77,7 @@ export function DashboardPage() {
       .sort(([, a], [, b]) => (b ?? 0) - (a ?? 0))
       .slice(0, 3)
       .map(([category, amount]) => ({
-        category: category as ExpenseCategory,
+        category,
         amount: amount ?? 0,
         percent: totalExpenses > 0 ? Math.round(((amount ?? 0) / totalExpenses) * 100) : 0,
       }));
@@ -150,7 +151,7 @@ export function DashboardPage() {
                   className="w-3 h-3 rounded-full"
                   style={{ backgroundColor: CHART_COLORS[index] ?? '#ccc' }}
                 />
-                <span className="text-gray-700">{t(`expenses.categories.${category}`)}</span>
+                <span className="text-gray-700">{expenseCategoryLabel(t, category)}</span>
                 <span className="ml-auto font-medium">{percent}%</span>
               </div>
             ))}

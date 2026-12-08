@@ -56,6 +56,22 @@ alter table public.expenses enable row level security;
 create policy "Authenticated users full access expenses"
   on public.expenses for all to authenticated using (true) with check (true);
 
+-- Expense categories (categorías personalizadas reutilizables)
+create table if not exists public.expense_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  created_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists expense_categories_name_key
+  on public.expense_categories (lower(trim(name)));
+
+alter table public.expense_categories enable row level security;
+
+create policy "Authenticated users full access expense_categories"
+  on public.expense_categories for all to authenticated using (true) with check (true);
+
 -- Tasks
 create table if not exists public.tasks (
   id uuid primary key default gen_random_uuid(),
@@ -114,6 +130,22 @@ alter table public.shopping_items enable row level security;
 
 create policy "Authenticated users full access shopping_items"
   on public.shopping_items for all to authenticated using (true) with check (true);
+
+-- Shopping categories (categorías personalizadas reutilizables)
+create table if not exists public.shopping_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  created_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists shopping_categories_name_key
+  on public.shopping_categories (lower(trim(name)));
+
+alter table public.shopping_categories enable row level security;
+
+create policy "Authenticated users full access shopping_categories"
+  on public.shopping_categories for all to authenticated using (true) with check (true);
 
 -- Feli inventory
 create table if not exists public.feli_inventory_items (
