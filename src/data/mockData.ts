@@ -1,4 +1,5 @@
 import type {
+  CalendarEvent,
   Expense,
   ExpenseCategoryRecord,
   FeliTask,
@@ -9,6 +10,7 @@ import type {
   Task,
 } from '../types';
 import { todayLocalDateString } from '../lib/dates';
+import { getSeasonMonths, type SeasonMonth } from '../lib/eventCalendar';
 
 const demoUserId = '00000000-0000-0000-0000-000000000001';
 const today = todayLocalDateString();
@@ -298,6 +300,75 @@ export const mockFeliTasks: FeliTask[] = [
     priority: 'pateable',
     start_date: today,
     end_date: today,
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+];
+
+const [seasonDecember, seasonJanuary] = getSeasonMonths();
+
+function seasonDate({ year, month }: SeasonMonth, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export const mockEvents: CalendarEvent[] = [
+  {
+    id: 'ev-today-1',
+    title: 'Llamar al pediatra',
+    description: 'Confirmar el turno de control.',
+    event_date: today,
+    event_time: '09:30',
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'ev-today-2',
+    title: 'Retirar pedido del super',
+    description: null,
+    event_date: today,
+    event_time: '18:00',
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'ev-1',
+    title: 'Cena de fin de año',
+    description: 'Preparar la mesa y comprar sidra.',
+    event_date: seasonDate(seasonDecember, 31),
+    event_time: '21:00',
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'ev-2',
+    title: 'Control pediátrico de Feli',
+    description: 'Llevar libreta de vacunas.',
+    event_date: seasonDate(seasonDecember, 18),
+    event_time: '10:30',
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'ev-3',
+    title: 'Pagar expensas',
+    description: null,
+    event_date: seasonDate(seasonJanuary, 10),
+    event_time: null,
+    created_by: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'ev-4',
+    title: 'Escapada de verano',
+    description: 'Reservar alojamiento en la costa.',
+    event_date: seasonDate(seasonJanuary, 15),
+    event_time: '08:00',
     created_by: demoUserId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

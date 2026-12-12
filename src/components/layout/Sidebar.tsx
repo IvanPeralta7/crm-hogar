@@ -6,6 +6,7 @@ import {
   ShoppingCart,
   Wallet,
   Heart,
+  CalendarDays,
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -16,6 +17,7 @@ const navItems = [
   { to: '/compras', icon: ShoppingCart, labelKey: 'nav.shopping' },
   { to: '/gastos', icon: Wallet, labelKey: 'nav.expenses' },
   { to: '/feli', icon: Heart, labelKey: 'nav.feli' },
+  { to: '/eventos', icon: CalendarDays, labelKey: 'nav.events' },
 ] as const;
 
 export function Sidebar() {

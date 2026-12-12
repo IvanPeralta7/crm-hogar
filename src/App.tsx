@@ -8,6 +8,7 @@ import { TasksPage } from './pages/TasksPage';
 import { ShoppingPage } from './pages/ShoppingPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { FeliPage } from './pages/FeliPage';
+import { EventsPage } from './pages/EventsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
 
@@ -29,6 +30,7 @@ function AppRoutes() {
         <Route path="/compras" element={<ShoppingPage />} />
         <Route path="/gastos" element={<ExpensesPage />} />
         <Route path="/feli" element={<FeliPage />} />
+        <Route path="/eventos" element={<EventsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

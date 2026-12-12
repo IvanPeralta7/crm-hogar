@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ShoppingCart, Wallet } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ShoppingCart, Wallet } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
 import { getSupabase } from '../lib/supabaseClient';
 import { isDemoMode } from '../lib/demoMode';
-import { mockExpenses, mockShoppingItems, mockTasks } from '../data/mockData';
+import { mockEvents, mockExpenses, mockShoppingItems, mockTasks } from '../data/mockData';
 import { getTimeGreetingKey } from '../lib/getTimeGreeting';
-import { getCurrentMonthKey, getMonthRange } from '../lib/dates';
-import { normalizeExpenseCategory, type Expense, type Task } from '../types';
+import { getCurrentMonthKey, getMonthRange, todayLocalDateString } from '../lib/dates';
+import { formatEventTime } from '../lib/eventCalendar';
+import { normalizeExpenseCategory, type CalendarEvent, type Expense, type Task } from '../types';
 import { expenseCategoryLabel } from '../lib/expenseCategories';
 
 const CHART_COLORS = ['#006D6D', '#4CAF93', '#A78BFA'];
@@ -19,8 +20,17 @@ export function DashboardPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [shoppingCount, setShoppingCount] = useState(0);
   const [listCount, setListCount] = useState(0);
+  const [todayEvents, setTodayEvents] = useState<CalendarEvent[]>([]);
 
   useEffect(() => {
+    const todayISO = todayLocalDateString();
+
+    function sortByTime(events: CalendarEvent[]): CalendarEvent[] {
+      return [...events].sort((a, b) =>
+        (a.event_time ?? '99:99').localeCompare(b.event_time ?? '99:99'),
+      );
+    }
+
     async function load() {
       if (isDemoMode) {
         setTasks(mockTasks.filter((task) => task.status !== 'completada'));
@@ -31,13 +41,14 @@ export function DashboardPage() {
         );
         setShoppingCount(mockShoppingItems.filter((item) => !item.is_purchased).length);
         setListCount(1);
+        setTodayEvents(sortByTime(mockEvents.filter((e) => e.event_date === todayISO)));
         return;
       }
 
       const supabase = getSupabase();
       const { start: monthStart, end: monthEnd } = getMonthRange(getCurrentMonthKey());
 
-      const [tasksRes, expensesRes, itemsRes, listsRes] = await Promise.all([
+      const [tasksRes, expensesRes, itemsRes, listsRes, eventsRes] = await Promise.all([
         supabase
           .from('tasks')
           .select('*')
@@ -47,6 +58,11 @@ export function DashboardPage() {
         supabase.from('expenses').select('*').gte('date', monthStart).lte('date', monthEnd),
         supabase.from('shopping_items').select('id').eq('is_purchased', false),
         supabase.from('shopping_lists').select('id').eq('status', 'activa'),
+        supabase
+          .from('events')
+          .select('*')
+          .eq('event_date', todayISO)
+          .order('event_time', { ascending: true, nullsFirst: true }),
       ]);
 
       setTasks(tasksRes.data ?? []);
@@ -58,6 +74,7 @@ export function DashboardPage() {
       );
       setShoppingCount(itemsRes.data?.length ?? 0);
       setListCount(listsRes.data?.length ?? 0);
+      setTodayEvents(eventsRes.data ?? []);
     }
 
     void load();
@@ -89,6 +106,36 @@ export function DashboardPage() {
     <>
       <TopBar title={greeting} />
       <p className="text-gray-600 -mt-4 mb-8">{t('dashboard.subtitle')}</p>
+
+      {todayEvents.length > 0 && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 border-l-4 border-l-sanctuary-teal p-5 mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="text-sanctuary-teal" size={20} />
+              <h2 className="font-semibold text-gray-900">{t('dashboard.eventsTodayTitle')}</h2>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-sanctuary-teal/15 text-sanctuary-teal">
+                {todayEvents.length}
+              </span>
+            </div>
+            <Link to="/eventos" className="text-sm text-sanctuary-teal hover:underline">
+              {t('dashboard.viewAll')}
+            </Link>
+          </div>
+          <ul className="space-y-2">
+            {todayEvents.map((event) => (
+              <li key={event.id} className="flex items-center gap-3 text-sm">
+                <span className="w-2 h-2 rounded-full bg-sanctuary-teal shrink-0" />
+                {event.event_time && (
+                  <span className="text-sanctuary-teal font-medium tabular-nums">
+                    {formatEventTime(event.event_time)}
+                  </span>
+                )}
+                <span className="text-gray-900 font-medium truncate">{event.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <StatCard

@@ -183,6 +183,25 @@ alter table public.feli_tasks enable row level security;
 create policy "Authenticated users full access feli_tasks"
   on public.feli_tasks for all to authenticated using (true) with check (true);
 
+-- Events (calendario de eventos: tareas asociadas a un día)
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  event_date date not null,
+  event_time time,
+  created_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists events_event_date_idx on public.events (event_date);
+
+alter table public.events enable row level security;
+
+create policy "Authenticated users full access events"
+  on public.events for all to authenticated using (true) with check (true);
+
 -- Updated_at trigger for tasks and expenses
 create or replace function public.set_updated_at()
 returns trigger
@@ -204,6 +223,9 @@ create trigger feli_inventory_items_updated_at before update on public.feli_inve
   for each row execute function public.set_updated_at();
 
 create trigger feli_tasks_updated_at before update on public.feli_tasks
+  for each row execute function public.set_updated_at();
+
+create trigger events_updated_at before update on public.events
   for each row execute function public.set_updated_at();
 
 create or replace view public.most_purchased_items as

@@ -210,3 +210,21 @@ export interface MostPurchasedItem {
   name: string;
   totalQuantity: number;
 }
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description: string | null;
+  event_date: string;
+  event_time: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EventFormData {
+  title: string;
+  description: string;
+  event_date: string;
+  event_time: string;
+}
