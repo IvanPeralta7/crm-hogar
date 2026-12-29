@@ -1,12 +1,10 @@
-export type ExpenseCategory =
-  | 'supermercado'
-  | 'carniceria'
-  | 'verduleria'
-  | 'delivery'
-  | 'extraordinarios'
-  | 'servicios'
-  | 'hogar_fijos'
-  | 'almacen_diario';
+export type { ExpenseKind } from '../lib/expenseCategoryTree';
+export {
+  EXPENSE_LEAF_CATEGORIES as EXPENSE_CATEGORIES,
+  normalizeExpenseCategory,
+} from '../lib/expenseCategoryTree';
+
+export type ExpenseCategory = string;
 
 export interface Expense {
   id: string;
@@ -31,38 +29,20 @@ export interface NewExpense {
 export interface ExpenseCategoryRecord {
   id: string;
   name: string;
+  kind: 'fixed' | 'variable';
+  parent_key: string;
   created_by: string;
   created_at: string;
 }
 
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'supermercado',
-  'carniceria',
-  'verduleria',
-  'delivery',
-  'extraordinarios',
-  'servicios',
-  'hogar_fijos',
-  'almacen_diario',
-];
-
-const LEGACY_EXPENSE_CATEGORY: Record<string, ExpenseCategory> = {
-  gastos_personales: 'extraordinarios',
-  farmacia: 'almacen_diario',
-  mantenimiento: 'hogar_fijos',
-};
-
-/**
- * Normaliza la categoría de un gasto. Mantiene las categorías personalizadas
- * (texto libre) y sólo reasigna los valores legacy conocidos.
- */
-export function normalizeExpenseCategory(value: string): string {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) return 'extraordinarios';
-  if ((EXPENSE_CATEGORIES as readonly string[]).includes(trimmed)) {
-    return trimmed;
-  }
-  return LEGACY_EXPENSE_CATEGORY[trimmed] ?? trimmed;
+export interface ExpenseCategoryLimit {
+  id: string;
+  category_key: string;
+  month_key: string;
+  amount: number;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type TaskStatus = 'pendiente' | 'completada';

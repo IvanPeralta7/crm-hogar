@@ -1,22 +1,30 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { List, Plus } from 'lucide-react';
+import { BarChart3, List, Plus } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ExpenseList } from '../components/expenses/ExpenseList';
+import { ExpenseReport } from '../components/expenses/ExpenseReport';
 
-type View = 'form' | 'list';
+type View = 'form' | 'list' | 'report';
 
 export function ExpensesPage() {
   const { t } = useTranslation();
-  const [view, setView] = useState<View>('list');
+  const [view, setView] = useState<View>('report');
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (
     <>
       <TopBar title={t('expenses.title')} />
 
-      <nav className="flex gap-2 mb-6">
+      <nav className="flex flex-wrap gap-2 mb-6">
+        <TabButton
+          active={view === 'report'}
+          onClick={() => setView('report')}
+          icon={<BarChart3 size={18} />}
+        >
+          {t('expenses.viewReport')}
+        </TabButton>
         <TabButton active={view === 'form'} onClick={() => setView('form')} icon={<Plus size={18} />}>
           {t('expenses.register')}
         </TabButton>
@@ -27,6 +35,8 @@ export function ExpensesPage() {
 
       {view === 'form' ? (
         <ExpenseForm onSuccess={() => setRefreshKey((k) => k + 1)} />
+      ) : view === 'report' ? (
+        <ExpenseReport key={refreshKey} />
       ) : (
         <ExpenseList key={refreshKey} />
       )}

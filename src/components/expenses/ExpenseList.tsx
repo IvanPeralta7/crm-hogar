@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Calendar, Pencil, Trash2, X, Save } from 'lucide-react';
 import { getSupabase } from '../../lib/supabaseClient';
 import { isDemoMode } from '../../lib/demoMode';
-import { mockExpenses } from '../../data/mockData';
+import {
+  deleteDemoExpense,
+  listDemoExpenses,
+  updateDemoExpense,
+} from '../../lib/demoExpenses';
 import {
   formatLocalDate,
   formatMonthLabel,
@@ -13,18 +17,23 @@ import {
 } from '../../lib/dates';
 import { normalizeExpenseCategory, type Expense } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
-import {
-  useExpenseCategories,
-  type CategoryOption,
-} from '../../lib/expenseCategories';
+import { useExpenseCategories } from '../../lib/expenseCategories';
+import type { ExpenseKind } from '../../lib/expenseCategoryTree';
 import { ConfirmModal } from '../ConfirmModal';
+import {
+  ExpenseCategoryFields,
+  NEW_CATEGORY_VALUE,
+} from './ExpenseCategoryFields';
 
 export function ExpenseList() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('en') ? 'en-US' : 'es-AR';
   const currentMonthKey = getCurrentMonthKey();
   const { user } = useAuth();
-  const { options: categoryOptions, labelFor, persistIfNew } = useExpenseCategories();
+  const { groupedOptions, labelFor, persistIfNew } = useExpenseCategories();
+  const [newKind, setNewKind] = useState<ExpenseKind>('fixed');
+  const [newParent, setNewParent] = useState('fixed');
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -39,7 +48,7 @@ export function ExpenseList() {
 
   const loadAvailableMonths = useCallback(async () => {
     if (isDemoMode) {
-      setAvailableMonths(listMonthKeysFromDates(mockExpenses.map((e) => e.date)));
+      setAvailableMonths(listMonthKeysFromDates(listDemoExpenses().map((e) => e.date)));
       return;
     }
 
@@ -57,7 +66,7 @@ export function ExpenseList() {
     });
 
     if (isDemoMode) {
-      return mockExpenses
+      return listDemoExpenses()
         .filter((expense) => expense.date >= start && expense.date <= end)
         .map(mapExpense);
     }
@@ -106,7 +115,9 @@ export function ExpenseList() {
     if (!deleteConfirm.id) return;
 
     try {
-      if (!isDemoMode) {
+      if (isDemoMode) {
+        deleteDemoExpense(deleteConfirm.id);
+      } else {
         const { error } = await getSupabase().from('expenses').delete().eq('id', deleteConfirm.id);
         if (error) throw error;
       }
@@ -121,13 +132,28 @@ export function ExpenseList() {
   const handleSaveEdit = async () => {
     if (!editingId) return;
 
-    const category = (editForm.category ?? '').trim();
+    const creating = (editForm.category ?? '') === NEW_CATEGORY_VALUE;
+    const category = creating ? newCategoryName.trim() : (editForm.category ?? '').trim();
     if (!category) return;
 
     try {
-      if (user) await persistIfNew(category, user.id);
+      const savedCategory =
+        creating && user
+          ? await persistIfNew(
+              { name: category, kind: newKind, parentKey: newParent },
+              user.id,
+            )
+          : category;
 
-      if (!isDemoMode) {
+      if (isDemoMode) {
+        updateDemoExpense(editingId, {
+          title: editForm.title,
+          description: editForm.description,
+          date: editForm.date,
+          amount: editForm.amount,
+          category: savedCategory,
+        });
+      } else {
         const { error } = await getSupabase()
           .from('expenses')
           .update({
@@ -135,7 +161,7 @@ export function ExpenseList() {
             description: editForm.description,
             date: editForm.date,
             amount: editForm.amount,
-            category,
+            category: savedCategory,
             updated_at: new Date().toISOString(),
           })
           .eq('id', editingId);
@@ -146,6 +172,9 @@ export function ExpenseList() {
       await loadAvailableMonths();
       setEditingId(null);
       setEditForm({});
+      setNewCategoryName('');
+      setNewKind('fixed');
+      setNewParent('fixed');
     } catch (error) {
       console.error('Error updating expense:', error);
     }
@@ -188,7 +217,13 @@ export function ExpenseList() {
         onDelete={(id) => setDeleteConfirm({ isOpen: true, id })}
         locale={locale}
         readOnly={false}
-        categoryOptions={categoryOptions}
+        groupedOptions={groupedOptions}
+        newKind={newKind}
+        newParent={newParent}
+        newCategoryName={newCategoryName}
+        setNewKind={setNewKind}
+        setNewParent={setNewParent}
+        setNewCategoryName={setNewCategoryName}
         labelFor={labelFor}
       />
 
@@ -225,7 +260,13 @@ function ExpenseTableSection({
   onDelete,
   locale,
   readOnly,
-  categoryOptions,
+  groupedOptions,
+  newKind,
+  newParent,
+  newCategoryName,
+  setNewKind,
+  setNewParent,
+  setNewCategoryName,
   labelFor,
 }: {
   expenses: Expense[];
@@ -239,7 +280,13 @@ function ExpenseTableSection({
   onDelete: (id: string) => void;
   locale: string;
   readOnly: boolean;
-  categoryOptions?: CategoryOption[];
+  groupedOptions?: Array<{ label: string; options: Array<{ value: string; label: string }> }>;
+  newKind?: ExpenseKind;
+  newParent?: string;
+  newCategoryName?: string;
+  setNewKind?: (value: ExpenseKind) => void;
+  setNewParent?: (value: string) => void;
+  setNewCategoryName?: (value: string) => void;
   labelFor: (value: string) => string;
 }) {
   const { t } = useTranslation();
@@ -290,7 +337,13 @@ function ExpenseTableSection({
             onDelete={onDelete}
             locale={locale}
             readOnly={readOnly}
-            categoryOptions={categoryOptions ?? []}
+            groupedOptions={groupedOptions ?? []}
+            newKind={newKind ?? 'fixed'}
+            newParent={newParent ?? 'fixed'}
+            newCategoryName={newCategoryName ?? ''}
+            setNewKind={setNewKind}
+            setNewParent={setNewParent}
+            setNewCategoryName={setNewCategoryName}
             labelFor={labelFor}
           />
         )}
@@ -298,8 +351,6 @@ function ExpenseTableSection({
     </>
   );
 }
-
-const NEW_CATEGORY_VALUE = '__new__';
 
 function ExpenseTable({
   expenses,
@@ -311,7 +362,13 @@ function ExpenseTable({
   onDelete,
   locale,
   readOnly,
-  categoryOptions,
+  groupedOptions,
+  newKind,
+  newParent,
+  newCategoryName,
+  setNewKind,
+  setNewParent,
+  setNewCategoryName,
   labelFor,
 }: {
   expenses: Expense[];
@@ -323,15 +380,16 @@ function ExpenseTable({
   onDelete: (id: string) => void;
   locale: string;
   readOnly: boolean;
-  categoryOptions: CategoryOption[];
+  groupedOptions: Array<{ label: string; options: Array<{ value: string; label: string }> }>;
+  newKind: ExpenseKind;
+  newParent: string;
+  newCategoryName: string;
+  setNewKind?: (value: ExpenseKind) => void;
+  setNewParent?: (value: string) => void;
+  setNewCategoryName?: (value: string) => void;
   labelFor: (value: string) => string;
 }) {
   const { t } = useTranslation();
-  const [creatingCategory, setCreatingCategory] = useState(false);
-
-  useEffect(() => {
-    setCreatingCategory(false);
-  }, [editingId]);
 
   return (
     <div className="overflow-x-auto">
@@ -367,41 +425,21 @@ function ExpenseTable({
                     />
                   </td>
                   <td className="table-td">
-                    <select
-                      value={creatingCategory ? NEW_CATEGORY_VALUE : editForm.category ?? ''}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        if (value === NEW_CATEGORY_VALUE) {
-                          setCreatingCategory(true);
-                          setEditForm({ ...editForm, category: '' });
-                        } else {
-                          setCreatingCategory(false);
-                          setEditForm({ ...editForm, category: value });
-                        }
+                    <ExpenseCategoryFields
+                      compact
+                      category={editForm.category ?? ''}
+                      onCategoryChange={(value) => {
+                        setEditForm({ ...editForm, category: value });
+                        if (value !== NEW_CATEGORY_VALUE) setNewCategoryName?.('');
                       }}
-                      className="edit-input"
-                    >
-                      {categoryOptions.map((cat) => (
-                        <option key={cat.value} value={cat.value}>
-                          {cat.label}
-                        </option>
-                      ))}
-                      <option value={NEW_CATEGORY_VALUE}>
-                        {t('expenses.newCategoryOption')}
-                      </option>
-                    </select>
-                    {creatingCategory && (
-                      <input
-                        type="text"
-                        value={editForm.category ?? ''}
-                        onChange={(e) =>
-                          setEditForm({ ...editForm, category: e.target.value })
-                        }
-                        autoFocus
-                        placeholder={t('expenses.newCategoryPlaceholder')}
-                        className="edit-input mt-1 w-full"
-                      />
-                    )}
+                      groupedOptions={groupedOptions}
+                      newCategory={newCategoryName}
+                      onNewCategoryChange={(value) => setNewCategoryName?.(value)}
+                      newKind={newKind}
+                      onNewKindChange={(value) => setNewKind?.(value)}
+                      newParent={newParent}
+                      onNewParentChange={(value) => setNewParent?.(value)}
+                    />
                   </td>
                   <td className="table-td">
                     <input

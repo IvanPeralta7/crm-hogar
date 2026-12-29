@@ -60,6 +60,8 @@ create policy "Authenticated users full access expenses"
 create table if not exists public.expense_categories (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  kind text not null default 'variable' check (kind in ('fixed', 'variable')),
+  parent_key text not null default 'variable',
   created_by uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -71,6 +73,26 @@ alter table public.expense_categories enable row level security;
 
 create policy "Authenticated users full access expense_categories"
   on public.expense_categories for all to authenticated using (true) with check (true);
+
+-- Límites mensuales de gastos fijos (el monto se puede ajustar cada mes)
+create table if not exists public.expense_category_limits (
+  id uuid primary key default gen_random_uuid(),
+  category_key text not null,
+  month_key text not null,
+  amount numeric(12, 2) not null check (amount >= 0),
+  updated_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (category_key, month_key)
+);
+
+create index if not exists expense_category_limits_month_idx
+  on public.expense_category_limits (month_key);
+
+alter table public.expense_category_limits enable row level security;
+
+create policy "Authenticated users full access expense_category_limits"
+  on public.expense_category_limits for all to authenticated using (true) with check (true);
 
 -- Tasks
 create table if not exists public.tasks (
@@ -217,6 +239,9 @@ create trigger tasks_updated_at before update on public.tasks
   for each row execute function public.set_updated_at();
 
 create trigger expenses_updated_at before update on public.expenses
+  for each row execute function public.set_updated_at();
+
+create trigger expense_category_limits_updated_at before update on public.expense_category_limits
   for each row execute function public.set_updated_at();
 
 create trigger feli_inventory_items_updated_at before update on public.feli_inventory_items

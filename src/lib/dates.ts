@@ -46,6 +46,15 @@ export function getCurrentMonthKey(): string {
   return getMonthKey(new Date());
 }
 
+export function shiftMonthKey(monthKey: string, delta: number): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  return getMonthKey(new Date(year, month - 1 + delta, 1));
+}
+
+export function getPreviousMonthKey(monthKey: string): string {
+  return shiftMonthKey(monthKey, -1);
+}
+
 export function listMonthKeysFromDates(dates: string[]): string[] {
   const keys = new Set(dates.map(getMonthKeyFromDateString));
   return [...keys].sort((a, b) => b.localeCompare(a));

@@ -2,11 +2,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { getSupabase } from '../../lib/supabaseClient';
+import { isDemoMode } from '../../lib/demoMode';
 import { todayLocalDateString } from '../../lib/dates';
 import { useExpenseCategories } from '../../lib/expenseCategories';
+import { insertDemoExpense } from '../../lib/demoExpenses';
+import type { ExpenseKind } from '../../lib/expenseCategoryTree';
 import { Plus } from 'lucide-react';
-
-const NEW_CATEGORY_VALUE = '__new__';
+import {
+  ExpenseCategoryFields,
+  NEW_CATEGORY_VALUE,
+} from './ExpenseCategoryFields';
 
 interface ExpenseFormProps {
   onSuccess?: () => void;
@@ -15,13 +20,15 @@ interface ExpenseFormProps {
 export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { options: categoryOptions, persistIfNew } = useExpenseCategories();
+  const { groupedOptions, persistIfNew } = useExpenseCategories();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayLocalDateString());
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<string>('supermercado');
   const [newCategory, setNewCategory] = useState('');
+  const [newKind, setNewKind] = useState<ExpenseKind>('fixed');
+  const [newParent, setNewParent] = useState('fixed');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -41,18 +48,28 @@ export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
     setMessage(null);
 
     try {
-      await persistIfNew(resolvedCategory, user.id);
+      const savedCategory = isCreatingCategory
+        ? await persistIfNew(
+            { name: resolvedCategory, kind: newKind, parentKey: newParent },
+            user.id,
+          )
+        : resolvedCategory;
 
-      const { error } = await getSupabase().from('expenses').insert({
+      const payload = {
         title,
         description,
         date,
         amount: parseFloat(amount),
-        category: resolvedCategory,
+        category: savedCategory,
         user_id: user.id,
-      });
+      };
 
-      if (error) throw error;
+      if (isDemoMode) {
+        insertDemoExpense(payload);
+      } else {
+        const { error } = await getSupabase().from('expenses').insert(payload);
+        if (error) throw error;
+      }
 
       setMessage({ type: 'success', text: t('expenses.success') });
       setTitle('');
@@ -61,6 +78,8 @@ export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
       setAmount('');
       setCategory('supermercado');
       setNewCategory('');
+      setNewKind('fixed');
+      setNewParent('fixed');
       onSuccess?.();
     } catch (error) {
       setMessage({ type: 'error', text: t('expenses.error') });
@@ -129,35 +148,17 @@ export function ExpenseForm({ onSuccess }: ExpenseFormProps) {
             </Field>
           </div>
 
-          <Field label={t('expenses.categoryLabel')} required>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              required
-              className="field-input"
-            >
-              {categoryOptions.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-              <option value={NEW_CATEGORY_VALUE}>{t('expenses.newCategoryOption')}</option>
-            </select>
-          </Field>
-
-          {isCreatingCategory && (
-            <Field label={t('expenses.newCategoryLabel')} required>
-              <input
-                type="text"
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                autoFocus
-                required
-                className="field-input"
-                placeholder={t('expenses.newCategoryPlaceholder')}
-              />
-            </Field>
-          )}
+          <ExpenseCategoryFields
+            category={category}
+            onCategoryChange={setCategory}
+            groupedOptions={groupedOptions}
+            newCategory={newCategory}
+            onNewCategoryChange={setNewCategory}
+            newKind={newKind}
+            onNewKindChange={setNewKind}
+            newParent={newParent}
+            onNewParentChange={setNewParent}
+          />
 
           <button
             type="submit"

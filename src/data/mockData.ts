@@ -1,6 +1,7 @@
 import type {
   CalendarEvent,
   Expense,
+  ExpenseCategoryLimit,
   ExpenseCategoryRecord,
   FeliTask,
   InventoryItem,
@@ -9,7 +10,7 @@ import type {
   ShoppingList,
   Task,
 } from '../types';
-import { todayLocalDateString } from '../lib/dates';
+import { getCurrentMonthKey, getPreviousMonthKey, todayLocalDateString } from '../lib/dates';
 import { getSeasonMonths, type SeasonMonth } from '../lib/eventCalendar';
 
 const demoUserId = '00000000-0000-0000-0000-000000000001';
@@ -227,56 +228,122 @@ export const mockPurchasedHistory: ShoppingItem[] = [
 
 export const mockExpenseCategories: ExpenseCategoryRecord[] = [];
 
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return todayLocalDateString(date);
+}
+
+function previousMonthDay(day: number): string {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  date.setDate(Math.min(day, 28));
+  return todayLocalDateString(date);
+}
+
+function expense(
+  id: string,
+  title: string,
+  date: string,
+  amount: number,
+  category: string,
+  description = '',
+): Expense {
+  return {
+    id,
+    title,
+    description,
+    date,
+    amount,
+    category,
+    user_id: demoUserId,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+}
+
 export const mockExpenses: Expense[] = [
-  {
-    id: 'e1',
-    title: 'Compra semanal',
-    description: 'Supermercado',
-    date: today,
-    amount: 380.25,
-    category: 'supermercado',
-    user_id: demoUserId,
+  expense('e1', 'Compra semanal', today, 82450, 'supermercado', 'Coto'),
+  expense('e2', 'Verduras de la semana', daysAgo(2), 18600, 'verduleria'),
+  expense('e3', 'Carne para el mes', daysAgo(4), 61200, 'carniceria'),
+  expense('e4', 'Nafta', daysAgo(1), 47800, 'combustible'),
+  expense('e5', 'Bidones Aquavita', daysAgo(6), 9200, 'aquavita'),
+  expense('e6', 'Factura EPEC', daysAgo(8), 51340, 'epec'),
+  expense('e7', 'Aguas Cordobesas', daysAgo(8), 9800, 'aguas_cordobesas'),
+  expense('e8', 'Ecogas', daysAgo(9), 14200, 'ecogas'),
+  expense('e9', 'Alquiler', daysAgo(3), 350000, 'alquiler'),
+  expense('e10', 'Expensas', daysAgo(3), 78500, 'expensas'),
+  expense('e11', 'Cochera', daysAgo(3), 40000, 'cochera'),
+  expense('e12', 'Meli +', daysAgo(5), 7999, 'meli_plus'),
+  expense('e13', 'Spotify', daysAgo(5), 3499, 'spotify'),
+  expense('e14', 'Netflix', daysAgo(5), 6999, 'netflix'),
+  expense('e15', 'Mantenimiento cuenta', daysAgo(7), 4200, 'gastos_banco'),
+  expense('e16', 'Línea Ivan', daysAgo(10), 11800, 'telefono_ivan'),
+  expense('e17', 'Internet casa', daysAgo(10), 21500, 'internet_casa'),
+  expense('e18', 'Teléfono Vivi', daysAgo(10), 8900, 'telefono_vivi'),
+  expense('e19', 'Merienda', daysAgo(1), 6400, 'meriendas_cenas'),
+  expense('e20', 'Pedido sushi', daysAgo(2), 18500, 'delivery'),
+  expense('e21', 'Kiosco', daysAgo(3), 3200, 'almacen_diario'),
+  expense('e22', 'Zapatillas', daysAgo(11), 45900, 'compras_extraordinarias'),
+  expense('e-prev-1', 'Supermercado', previousMonthDay(6), 91000, 'supermercado'),
+  expense('e-prev-2', 'Verdulería', previousMonthDay(8), 15400, 'verduleria'),
+  expense('e-prev-3', 'Carnicería', previousMonthDay(10), 54800, 'carniceria'),
+  expense('e-prev-4', 'Nafta', previousMonthDay(12), 39200, 'combustible'),
+  expense('e-prev-5', 'EPEC', previousMonthDay(9), 47200, 'epec'),
+  expense('e-prev-6', 'Alquiler', previousMonthDay(3), 350000, 'alquiler'),
+  expense('e-prev-7', 'Expensas', previousMonthDay(3), 74200, 'expensas'),
+  expense('e-prev-8', 'Delivery', previousMonthDay(14), 22100, 'delivery'),
+  expense('e-prev-9', 'Almacén', previousMonthDay(16), 5100, 'almacen_diario'),
+  expense('e-prev-10', 'Internet casa', previousMonthDay(11), 21500, 'internet_casa'),
+  expense('e-prev-11', 'Netflix', previousMonthDay(5), 6999, 'netflix'),
+  expense('e-prev-12', 'Meriendas', previousMonthDay(18), 9800, 'meriendas_cenas'),
+];
+
+const currentMonthKey = getCurrentMonthKey();
+const previousMonthKey = getPreviousMonthKey(currentMonthKey);
+
+function limit(category: string, month: string, amount: number): ExpenseCategoryLimit {
+  return {
+    id: `${category}-${month}`,
+    category_key: category,
+    month_key: month,
+    amount,
+    updated_by: demoUserId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'e2',
-    title: 'Luz y gas',
-    description: 'Servicios del mes',
-    date: today,
-    amount: 253.5,
-    category: 'servicios',
-    user_id: demoUserId,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'e3',
-    title: 'Mantenimiento jardín',
-    description: '',
-    date: today,
-    amount: 211.25,
-    category: 'hogar_fijos',
-    user_id: demoUserId,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'e-prev',
-    title: 'Carnicería',
-    description: '',
-    date: (() => {
-      const d = new Date();
-      d.setMonth(d.getMonth() - 1);
-      d.setDate(10);
-      return todayLocalDateString(d);
-    })(),
-    amount: 420,
-    category: 'carniceria',
-    user_id: demoUserId,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
+  };
+}
+
+const demoLimitAmounts: Record<string, number> = {
+  supermercado: 120000,
+  verduleria: 25000,
+  carniceria: 55000,
+  combustible: 50000,
+  aquavita: 12000,
+  epec: 48000,
+  aguas_cordobesas: 12000,
+  ecogas: 18000,
+  municipalidad_depto: 9000,
+  municipalidad_auto: 7000,
+  rentas_depto: 11000,
+  alquiler: 350000,
+  expensas: 80000,
+  cochera: 40000,
+  meli_plus: 8000,
+  spotify: 4000,
+  netflix: 7000,
+  gastos_banco: 5000,
+  telefono_ivan: 12000,
+  internet_casa: 22000,
+  telefono_vivi: 10000,
+  internet_padres: 18000,
+};
+
+export const mockExpenseLimits: ExpenseCategoryLimit[] = [
+  ...Object.entries(demoLimitAmounts).flatMap(([category, amount]) => [
+    limit(category, previousMonthKey, amount),
+    limit(category, currentMonthKey, amount),
+  ]),
 ];
 
 export const mockFeliTasks: FeliTask[] = [

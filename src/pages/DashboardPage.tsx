@@ -5,7 +5,8 @@ import { CalendarDays, CheckCircle2, ShoppingCart, Wallet } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
 import { getSupabase } from '../lib/supabaseClient';
 import { isDemoMode } from '../lib/demoMode';
-import { mockEvents, mockExpenses, mockShoppingItems, mockTasks } from '../data/mockData';
+import { mockEvents, mockShoppingItems, mockTasks } from '../data/mockData';
+import { listDemoExpenses } from '../lib/demoExpenses';
 import { getTimeGreetingKey } from '../lib/getTimeGreeting';
 import { getCurrentMonthKey, getMonthRange, todayLocalDateString } from '../lib/dates';
 import { formatEventTime } from '../lib/eventCalendar';
@@ -35,7 +36,7 @@ export function DashboardPage() {
       if (isDemoMode) {
         setTasks(mockTasks.filter((task) => task.status !== 'completada'));
         setExpenses(
-          mockExpenses
+          listDemoExpenses()
             .filter((e) => e.date.startsWith(getCurrentMonthKey()))
             .map((e) => ({ ...e, category: normalizeExpenseCategory(e.category) })),
         );
